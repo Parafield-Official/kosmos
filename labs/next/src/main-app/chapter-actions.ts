@@ -9,6 +9,7 @@ import {
   copyOriginalToWorking,
   patchChapter,
   readChapterContent,
+  readProofTimingEngine,
   writeChapterAudio,
   type BookProject,
 } from "./store";
@@ -94,7 +95,7 @@ export async function runChapterProof(
               patchChapter(project, chapterId, {
                 proofed: true,
                 proofTranscript,
-                proofTimingEngine: result.timingEngine === "whisperx" ? "whisperx" : "whisper.cpp",
+                proofTimingEngine: readProofTimingEngine(result.timingEngine) ?? "whisper.cpp",
               }),
               chapterId,
               pickups,

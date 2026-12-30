@@ -162,6 +162,54 @@ describe("WhisperX imported-audio alignment", () => {
     ]);
   });
 
+  describe("with Parakeet", () => {
+    const aligned = {
+      engine: "whisperx",
+      modelPath: "/models/whisperx",
+      words: [{ text: "aligned", start: 1.1, end: 1.5, confidence: 0.94 }],
+    };
+    const run = async (transcribeWithParakeet) => {
+      const calls = [];
+      const fallbacks = [];
+      const result = await transcribeImportedAudio({
+        platform: "darwin",
+        arch: "arm64",
+        transcribeWithParakeet,
+        alignWithWhisperX: async () => { calls.push("whisperx"); return aligned; },
+        transcribeWithWhisper: async () => { calls.push("whisper.cpp"); return aligned; },
+        onFallback: (error, engine) => fallbacks.push([engine, error.message]),
+      }).catch((error) => ({ error }));
+      return { calls, fallbacks, result };
+    };
+
+    it("uses Parakeet's words without starting another engine", async () => {
+      const words = [{ text: "chapter", start: 0, end: 0.5, confidence: 0.9 }];
+      const { calls, result } = await run(async () => ({ engine: "parakeet", words }));
+      expect(result).toMatchObject({ words, timingEngine: "parakeet", alignmentFallback: false });
+      expect(calls).toEqual([]);
+    });
+
+    it("moves on quietly when Parakeet is not available yet", async () => {
+      const { calls, fallbacks, result } = await run(async () => null);
+      expect(result.timingEngine).toBe("whisperx");
+      expect(calls).toEqual(["whisperx"]);
+      expect(fallbacks).toEqual([]);
+    });
+
+    it("reports a Parakeet failure and proofs with WhisperX", async () => {
+      const { fallbacks, result } = await run(async () => { throw new Error("no Metal device"); });
+      expect(result.timingEngine).toBe("whisperx");
+      expect(fallbacks).toEqual([["parakeet", "no Metal device"]]);
+    });
+
+    it("does not start another engine after the app stopped the proof", async () => {
+      const stopped = Object.assign(new Error("Proofreading was stopped."), { proofStopped: true });
+      const { calls, result } = await run(async () => { throw stopped; });
+      expect(result.error).toBe(stopped);
+      expect(calls).toEqual([]);
+    });
+  });
+
   it("falls back to bundled Whisper when WhisperX is unavailable", async () => {
     const fallback = {
       engine: "whisper.cpp",

@@ -2,7 +2,7 @@ const fs = require("node:fs/promises");
 const crypto = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
-const { MODEL, LIVE_MODEL, MODELS, modelStatus, modelStatusForFile } = require("./model.cjs");
+const { MODEL, LIVE_MODEL, PARAKEET_PROOF_MODEL, MODELS, modelStatus, modelStatusForFile } = require("./model.cjs");
 
 describe("local Whisper model cache", () => {
   it("reports a cached model without contacting the network", async () => {
@@ -104,5 +104,12 @@ describe("local Whisper model cache", () => {
     expect(MODEL.url).toContain("/resolve/80da2d8bfee42b0e836fc3a9890373e5defc00a6/");
     expect(LIVE_MODEL.sha256).toBe("d1a2b12f12b8a096a57499c9111ed13b442a2b786e17a292c168be45088f0edc");
     expect(LIVE_MODEL.url).toContain("/resolve/7a4b05ad8cbc0f42bd73e1244aa00620acecab20/");
+  });
+
+  it("pins the Apple silicon proof model without adding it to the setup download", () => {
+    expect(PARAKEET_PROOF_MODEL.fileName).toBe("tdt-0.6b-v3-q8_0.gguf");
+    expect(PARAKEET_PROOF_MODEL.sha256).toBe("4d69a4a6683f4f2d952bad794c1357ca6eb628027695b4699c5a9ad4cd07d757");
+    expect(PARAKEET_PROOF_MODEL.url).toContain("/resolve/07a08a3a405d20c5434b9a1442f6e6cf571f57ad/");
+    expect(MODELS).not.toContain(PARAKEET_PROOF_MODEL);
   });
 });

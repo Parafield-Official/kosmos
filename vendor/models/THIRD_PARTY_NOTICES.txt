@@ -15,3 +15,13 @@ License text: https://creativecommons.org/licenses/by/4.0/
 The GGUF weights are derived from NVIDIA NeMo Parakeet checkpoints. Kosmos
 distributes the unmodified F16 GGUF file above and retains this attribution
 and license link in the installed application.
+
+tdt-0.6b-v3-q8_0.gguf (Apple silicon only)
+Source: https://huggingface.co/mudler/parakeet-cpp-gguf
+Base model: NVIDIA Parakeet TDT 0.6B v3
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License text: https://creativecommons.org/licenses/by/4.0/
+
+The converter quantized NVIDIA's weights to 8 bits. Kosmos downloads that GGUF
+file unchanged from an immutable upstream revision and verifies its published
+SHA-256 before use.

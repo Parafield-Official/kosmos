@@ -116,4 +116,30 @@ describe("persistent Parakeet live server", () => {
     expect(children).toHaveLength(2);
     server.stop();
   });
+
+  it("passes extra environment and its own time limits to a second instance", async () => {
+    let spawned;
+    const server = new PersistentParakeetServer({
+      env: { GGML_METAL_TENSOR_DISABLE: "1" },
+      requestTimeoutMs: 5,
+      portFinder: async () => 8765,
+      spawnImpl: (_command, _args, options) => {
+        spawned = options;
+        return fakeChild();
+      },
+      fetchImpl: (_url, options = {}) => options.method
+        ? new Promise((_resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+        })
+        : Promise.resolve({ ok: true, json: async () => ({ status: "ok" }) }),
+    });
+
+    await expect(server.transcribe({
+      serverPath: "/server",
+      modelPath: "/model",
+      wavBytes: Buffer.from("RIFF"),
+    })).rejects.toThrow("aborted");
+    expect(spawned.env).toMatchObject({ GGML_METAL_TENSOR_DISABLE: "1", PATH: process.env.PATH });
+    server.stop();
+  });
 });

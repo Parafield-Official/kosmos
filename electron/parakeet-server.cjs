@@ -9,18 +9,24 @@ const HEALTH_POLL_MS = 100;
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /**
- * Loopback-only parakeet.cpp server. Keeps the 120M live-follow model hot
- * between microphone windows. Proof still uses whisper-cli.
+ * Loopback-only parakeet.cpp server. Live follow keeps the 120M model hot
+ * between microphone windows; Proof runs its own instance with a larger model.
  */
 class PersistentParakeetServer {
   constructor({
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
+    startupTimeoutMs = STARTUP_TIMEOUT_MS,
+    requestTimeoutMs = REQUEST_TIMEOUT_MS,
+    env = {},
     spawnImpl = spawn,
     fetchImpl = globalThis.fetch,
     portFinder = findFreePort,
     now = () => Date.now(),
   } = {}) {
     this.idleTimeoutMs = idleTimeoutMs;
+    this.startupTimeoutMs = startupTimeoutMs;
+    this.requestTimeoutMs = requestTimeoutMs;
+    this.env = env;
     this.spawnImpl = spawnImpl;
     this.fetchImpl = fetchImpl;
     this.portFinder = portFinder;
@@ -125,6 +131,7 @@ class PersistentParakeetServer {
     const args = buildParakeetServerArgs({ modelPath, port });
     const child = this.spawnImpl(serverPath, args, {
       cwd: process.cwd(),
+      env: { ...process.env, ...this.env },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -143,7 +150,7 @@ class PersistentParakeetServer {
       }
     });
 
-    const deadline = this.now() + STARTUP_TIMEOUT_MS;
+    const deadline = this.now() + this.startupTimeoutMs;
     while (this.now() < deadline) {
       if (this.child !== child) {
         throw new Error("Parakeet server was stopped before it was ready.");
@@ -171,7 +178,7 @@ class PersistentParakeetServer {
   async request({ wavBytes }) {
     const controller = new AbortController();
     this.requestControllers.add(controller);
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), this.requestTimeoutMs);
     try {
       const form = new FormData();
       form.append("file", new Blob([wavBytes], { type: "audio/wav" }), "window.wav");

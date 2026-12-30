@@ -18,6 +18,13 @@ page.
   Kosmos downloads the unmodified F16 file from a revision-pinned upstream
   source during setup and includes this attribution and license link in the
   installed application.
+- `tdt-0.6b-v3-q8_0.gguf` is a GGUF conversion from
+  [mudler/parakeet-cpp-gguf](https://huggingface.co/mudler/parakeet-cpp-gguf)
+  of [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3),
+  quantized to 8 bits by the converter. The model weights are licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). On Apple silicon,
+  Kosmos downloads the file unchanged from a revision-pinned upstream source
+  and verifies its SHA-256 before use.
 
 ## Native runtime tools
 
