@@ -215,7 +215,21 @@ async function alignImportedAudioWithWhisperX({
   }
 }
 
-async function transcribeImportedAudio({ alignWithWhisperX, transcribeWithWhisper, onFallback, platform = process.platform, arch = process.arch }) {
+async function transcribeImportedAudio({ transcribeWithParakeet, alignWithWhisperX, transcribeWithWhisper, onFallback, platform = process.platform, arch = process.arch }) {
+  if (transcribeWithParakeet) {
+    try {
+      // Null means Parakeet is not available on this computer yet.
+      const transcription = await transcribeWithParakeet();
+      if (transcription) {
+        return { ...transcription, timingEngine: "parakeet", alignmentFallback: false };
+      }
+    } catch (error) {
+      if (error?.proofStopped) {
+        throw error;
+      }
+      onFallback?.(error, "parakeet");
+    }
+  }
   // WhisperX 3.8 requires torch 2.8; official macOS Intel wheels end at 2.2.
   // The Intel installer ships native CPU Whisper for the same proof workflow.
   if (platform === "darwin" && arch === "x64") {
@@ -229,7 +243,7 @@ async function transcribeImportedAudio({ alignWithWhisperX, transcribeWithWhispe
     }
     return { ...aligned, timingEngine: "whisperx", alignmentFallback: false };
   } catch (error) {
-    onFallback?.(error);
+    onFallback?.(error, "whisperx");
     const fallback = await transcribeWithWhisper();
     return { ...fallback, timingEngine: "whisper.cpp", alignmentFallback: true };
   }

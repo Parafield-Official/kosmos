@@ -6,13 +6,14 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { app, BrowserWindow, dialog, ipcMain, screen, session, shell, systemPreferences } = require("electron");
 const { isMicrophonePermission, ensureMicrophoneAccess } = require("./media-access.cjs");
-const { downloadModel, proofModelStatus } = require("./model.cjs");
+const { downloadModel, downloadParakeetProofModel, proofModelStatus } = require("./model.cjs");
 const {
   alignImportedAudioWithWhisperX,
   transcribeImportedAudio,
 } = require("./whisperx.cjs");
 const { PersistentParakeetServer } = require("./parakeet-server.cjs");
 const { PersistentParakeetLive } = require("./parakeet-live.cjs");
+const { ParakeetProof, findParakeetProofModel, supportsParakeetProof } = require("./parakeet-proof.cjs");
 const { transcribeAudio, findLiveModel } = require("./asr.cjs");
 const { resolveRuntimeBinary } = require("./runtime.cjs");
 const {
@@ -764,6 +765,27 @@ async function readChapterAudio(folder, file) {
   }
 }
 
+const parakeetProof = new ParakeetProof();
+
+/**
+ * Fetch the Apple silicon proof model without holding anything up. Whisper
+ * covers every proof until it arrives, and a failed download is tried again
+ * after the next one.
+ */
+async function prepareParakeetProof() {
+  if (!supportsParakeetProof()) {
+    return;
+  }
+  const userDataPath = mainUserDataPath();
+  try {
+    if (!await findParakeetProofModel({ userDataPath, appPath: app.getAppPath() })) {
+      await downloadParakeetProofModel(userDataPath);
+    }
+  } catch (error) {
+    console.warn(`[labs] Parakeet proof model is not ready: ${error?.message ?? error}`);
+  }
+}
+
 async function transcribeChapterAudio(folder, file) {
   if (typeof folder !== "string" || typeof file !== "string") {
     return { ok: false, words: [] };
@@ -775,6 +797,13 @@ async function transcribeChapterAudio(folder, file) {
     : projectAssetPath(root, `audio/${name}`);
   try {
     const transcription = await transcribeImportedAudio({
+      transcribeWithParakeet: () => parakeetProof.transcribe({
+        audioPath,
+        userDataPath: mainUserDataPath(),
+        resourcesPath: process.resourcesPath,
+        appPath: app.getAppPath(),
+        requireBundled: app.isPackaged,
+      }),
       alignWithWhisperX: () => alignImportedAudioWithWhisperX({
         audioPath,
         userDataPath: mainUserDataPath(),
@@ -791,10 +820,15 @@ async function transcribeChapterAudio(folder, file) {
         language: "en",
         requireBundled: app.isPackaged,
       }),
-      onFallback: (error) => {
-        console.warn(`[labs] WhisperX alignment unavailable; using Whisper timestamps: ${error?.message ?? error}`);
+      onFallback: (error, engine) => {
+        console.warn(engine === "parakeet"
+          ? `[labs] Parakeet proof unavailable; using WhisperX: ${error?.message ?? error}`
+          : `[labs] WhisperX alignment unavailable; using Whisper timestamps: ${error?.message ?? error}`);
       },
     });
+    if (transcription.timingEngine !== "parakeet") {
+      void prepareParakeetProof();
+    }
     let silences = [];
     try {
       silences = await measureSilences(audioPath);
@@ -1049,6 +1083,7 @@ async function downloadSpeechModel(event) {
       event.sender.send("labs:speech-model-progress", progress);
     }
   });
+  void prepareParakeetProof();
   return getSpeechModelAccess();
 }
 
@@ -1276,6 +1311,13 @@ function stopLiveFollow({ force = false } = {}) {
   liveFollowModelPath = null;
   liveFollowServerPath = null;
   return { ok: true };
+}
+
+/** Stop every local speech and audio process this window started. */
+function stopSpeechEngines({ force = false } = {}) {
+  stopLiveFollow({ force });
+  parakeetProof.stop({ force });
+  terminateActiveCommands({ force });
 }
 
 function updateLabPlace(place) {
@@ -1847,8 +1889,7 @@ function openLab() {
     }
   });
   labWindow.on("closed", () => {
-    stopLiveFollow();
-    terminateActiveCommands();
+    stopSpeechEngines();
     ipcMain.removeListener("labs:ready", onReady);
     ipcMain.removeHandler("labs:resize");
     ipcMain.removeListener("labs:window-drag-start", onWindowDragStart);
@@ -1933,14 +1974,12 @@ function openLab() {
   });
   labWindow.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
     if (isMainFrame && !isInPlace) {
-      stopLiveFollow();
-      terminateActiveCommands();
+      stopSpeechEngines();
     }
   });
   labWindow.webContents.on("render-process-gone", (_event, details) => {
     console.warn("[labs] renderer gone", details);
-    stopLiveFollow();
-    terminateActiveCommands();
+    stopSpeechEngines();
   });
 }
 
@@ -2073,8 +2112,7 @@ app.on("before-quit", (event) => {
   }
   closeShelfWatchers();
   labsAppUpdater?.dispose();
-  stopLiveFollow({ force: true });
-  terminateActiveCommands({ force: true });
+  stopSpeechEngines({ force: true });
   liveWordsUnsub?.();
   liveWordsUnsub = null;
   if (nativeGlassTimer) {

@@ -269,6 +269,7 @@ describe("packaged renderer configuration", () => {
     expect(labsMain).toMatch(/name: "parakeet-live"[\s\S]+optional:\s*true/);
     expect(labsMain).toMatch(/name: "parakeet-server"[\s\S]+optional:\s*true/);
     expect(labsMain).toMatch(/function tryOpenLab/);
+    expect(labsMain).toMatch(/transcribeWithParakeet[\s\S]+alignWithWhisperX[\s\S]+transcribeWithWhisper/);
   });
 
   it("fails closed on missing bundled FFmpeg in packaged builds", () => {

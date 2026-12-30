@@ -52,7 +52,9 @@ attributions.
    Run anyway**.
 4. On first launch, allow microphone access, choose where project folders live,
    and download the local proofreading tool. This one-time download is verified
-   before use and is retained through later app updates.
+   before use and is retained through later app updates. On Apple silicon, a
+   faster proofreading model (941 MB) then downloads in the background; Kosmos
+   proofs with Whisper until it is ready.
 
 Download the current release once. After setup, recording, proofreading,
 mastering, and export run locally. Later versions arrive through the in-app

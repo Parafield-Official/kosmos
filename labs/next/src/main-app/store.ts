@@ -33,6 +33,7 @@ export type PromptTheme =
   | "dark";
 
 export type RoomCheckStatus = "pass" | "warn" | "fail";
+export type ProofTimingEngine = "parakeet" | "whisperx" | "whisper.cpp";
 
 /** Last room-tone measurement for this book. */
 export interface RoomCheckReport {
@@ -103,10 +104,10 @@ export interface BookChapter {
   resumeWordIndex: number;
   /** Aligned words on the original tape. */
   recordedWords?: RecordedWord[];
-  /** Whisper or booth word timings on the original tape, used to highlight-redo. */
+  /** Recogniser or booth word timings on the original tape, used to highlight-redo. */
   proofTranscript?: RecordedWordTiming[];
   /** Engine used for the last final proof run; legacy proofs are re-run once. */
-  proofTimingEngine?: "whisperx" | "whisper.cpp";
+  proofTimingEngine?: ProofTimingEngine;
   /** Last ACX check on the working file. */
   acxTrafficLight?: "green" | "yellow" | "red";
   /** Live and proof flags on this chapter. */
@@ -194,6 +195,13 @@ function normalizePickups(raw: unknown, chapterId: string): ChapterPickup[] | un
     } satisfies ChapterPickup];
   });
   return pickups.length ? pickups : undefined;
+}
+
+const PROOF_TIMING_ENGINES: readonly ProofTimingEngine[] = ["parakeet", "whisperx", "whisper.cpp"];
+
+/** The engine that timed a proof, or undefined when the name is not one we know. */
+export function readProofTimingEngine(raw: unknown): ProofTimingEngine | undefined {
+  return PROOF_TIMING_ENGINES.find((engine) => engine === raw);
 }
 
 function normalizeProofTranscript(raw: unknown): RecordedWordTiming[] | undefined {
@@ -353,10 +361,7 @@ function normalizeProject(raw: Partial<BookProject> & Record<string, unknown>): 
           )
         : undefined;
       const proofTranscript = normalizeProofTranscript(chapter?.proofTranscript);
-      const proofTimingEngine =
-        chapter?.proofTimingEngine === "whisperx" || chapter?.proofTimingEngine === "whisper.cpp"
-          ? chapter.proofTimingEngine
-          : undefined;
+      const proofTimingEngine = readProofTimingEngine(chapter?.proofTimingEngine);
       const light = chapter?.acxTrafficLight;
       return {
         id: typeof chapter?.id === "string" ? chapter.id : uid("ch"),

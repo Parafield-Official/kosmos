@@ -23,6 +23,15 @@ const LIVE_MODEL = {
   sha256: "d1a2b12f12b8a096a57499c9111ed13b442a2b786e17a292c168be45088f0edc",
 };
 
+// Reads finished chapters on Apple silicon. Setup does not wait for it: Whisper
+// proofs chapters until the background download is done.
+const PARAKEET_PROOF_MODEL = {
+  id: "parakeet-tdt-0.6b-v3",
+  fileName: "tdt-0.6b-v3-q8_0.gguf",
+  url: "https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/07a08a3a405d20c5434b9a1442f6e6cf571f57ad/tdt-0.6b-v3-q8_0.gguf",
+  sha256: "4d69a4a6683f4f2d952bad794c1357ca6eb628027695b4699c5a9ad4cd07d757",
+};
+
 const MODELS = [MODEL, LIVE_MODEL];
 
 const MODEL_MARKER_SUFFIX = ".sha256";
@@ -98,21 +107,31 @@ async function modelStatusForFile(modelPath, expectedSha256 = MODEL.sha256) {
 
 async function downloadModel(userDataPath, onProgress) {
   for (const spec of MODELS) {
-    const destination = path.join(userDataPath, "models", spec.fileName);
-    const active = inFlightDownloads.get(destination);
-    if (active) {
-      await active;
-      continue;
-    }
-    const task = downloadVerifiedModel(spec, destination, onProgress);
-    inFlightDownloads.set(destination, task);
-    try {
-      await task;
-    } finally {
-      inFlightDownloads.delete(destination);
-    }
+    await installModel(spec, userDataPath, onProgress);
   }
   return modelStatus(userDataPath);
+}
+
+/** Install the Apple silicon proof model. Safe to call while it is running. */
+async function downloadParakeetProofModel(userDataPath, onProgress) {
+  await installModel(PARAKEET_PROOF_MODEL, userDataPath, onProgress);
+}
+
+/** Download one model, or join a download of it that is already running. */
+async function installModel(spec, userDataPath, onProgress) {
+  const destination = path.join(userDataPath, "models", spec.fileName);
+  const active = inFlightDownloads.get(destination);
+  if (active) {
+    await active;
+    return;
+  }
+  const task = downloadVerifiedModel(spec, destination, onProgress);
+  inFlightDownloads.set(destination, task);
+  try {
+    await task;
+  } finally {
+    inFlightDownloads.delete(destination);
+  }
 }
 
 async function downloadVerifiedModel(spec, destination, onProgress) {
@@ -247,18 +266,7 @@ async function proofModelStatus({ userDataPath, resourcesPath, appPath, cwd = pr
 /** Install only the Whisper proof model used by onboarding and chapter proof. */
 async function downloadProofModel(userDataPath, onProgress) {
   const destination = path.join(userDataPath, "models", MODEL.fileName);
-  const active = inFlightDownloads.get(destination);
-  if (active) {
-    await active;
-  } else {
-    const task = downloadVerifiedModel(MODEL, destination, onProgress);
-    inFlightDownloads.set(destination, task);
-    try {
-      await task;
-    } finally {
-      inFlightDownloads.delete(destination);
-    }
-  }
+  await installModel(MODEL, userDataPath, onProgress);
   const marked = await modelStatus(userDataPath);
   if (marked.available) {
     return marked;
@@ -365,10 +373,12 @@ function download(url, destination, onProgress, redirectCount = 0) {
 module.exports = {
   MODEL,
   LIVE_MODEL,
+  PARAKEET_PROOF_MODEL,
   MODELS,
   modelStatus,
   modelStatusForFile,
   proofModelStatus,
   downloadProofModel,
+  downloadParakeetProofModel,
   downloadModel,
 };

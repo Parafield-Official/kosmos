@@ -10,8 +10,9 @@ for the private release repository so a clean clone can build and test the
 same proof workflow. A source checkout may still override them with
 `MARKITDOWN_PATH`, `WHISPER_SERVER_PATH`, and `PARAKEET_SERVER_PATH`.
 
-Live follow prefers `parakeet-server` plus the 120M GGUF. Whisper remains
-Proof and the live fallback. `parakeet-cli --stream` is not used.
+Live follow prefers `parakeet-server` plus the 120M GGUF. On Apple silicon,
+Proof runs the same server with the 0.6B GGUF. Whisper is the fallback for both.
+`parakeet-cli --stream` is not used.
 
 `markitdown` is Microsoft's plugin-free, offline document converter. Release
 CI builds it from `scripts/markitdown_cli.py` with the pinned DOCX/PDF extras
