@@ -88,6 +88,23 @@ describe("alignTranscript", () => {
     expect(result.pickups[0].line_end).toBe(6.4);
   });
 
+  it("hears an abbreviated title read out in full", () => {
+    const result = alignTranscript({
+      chapterId: "ch01",
+      manuscript: "Mr. Hale met Dr. Reed.",
+      transcript: words([
+        ["Mister", 0.1, 0.4],
+        ["Hale", 0.4, 0.8],
+        ["met", 0.8, 1],
+        ["Doctor", 1, 1.4],
+        ["Reid", 1.4, 1.8],
+      ]),
+      durationSeconds: 2,
+    });
+
+    expect(result.pickups.map((pickup) => [pickup.expected, pickup.heard])).toEqual([["Reed", "Reid"]]);
+  });
+
   it("groups a skipped sentence into one pickup", () => {
     const result = alignTranscript({
       chapterId: "ch01",

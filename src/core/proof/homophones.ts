@@ -37,6 +37,10 @@ const HOMOPHONE_GROUPS: readonly string[][] = [
   ["dear", "deer"],
   ["dual", "duel"],
   ["dew", "due"],
+  // A title is read out in full, and some recognisers write it that way.
+  ["doctor", "dr"],
+  ["mister", "mr"],
+  ["missus", "mrs"],
   ["fair", "fare"],
   ["faint", "feint"],
   ["feat", "feet"],
